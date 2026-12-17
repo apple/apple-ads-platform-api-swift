@@ -1989,7 +1989,7 @@ public struct Client: APIProtocol {
     ///
     ///         **Optional Filters:**
     ///
-    ///         - `countryOrRegion` (one or more ISO country/region codes). When omitted, all countries or regions with eligible install volume are considered.
+    ///         - `countriesOrRegions` (one or more ISO country/region codes). When omitted, all countries or regions with eligible install volume are considered.
     ///
     ///
     ///         Rate limited to 5 QPS per (user, organization).
@@ -6818,7 +6818,7 @@ public struct Client: APIProtocol {
     /// | `brandId` | string | EQUALS | Parent brand |
     /// | `businessOrgId` | string | EQUALS | Parent org |
     /// | `groupType` | string (enum) | EQUALS, IN | STATIC or DYNAMIC |
-    /// | `deleted` | boolean | EQUALS | Soft-delete flag |
+    /// | `deleted` | boolean | EQUALS | Soft-delete flag. Defaults to `false` unless an explicit filter is supplied |
     /// | `isAllLocationsGroup` | boolean | EQUALS | All-locations flag |
     /// | `eligibility.status` | string (enum) | EQUALS, IN | Eligibility status |
     /// | `eligibility.blockedGroups.supplyPlacement` | string | CONTAINS_ANY | Blocked placement |
@@ -19153,9 +19153,15 @@ public struct Client: APIProtocol {
     ///
     /// Retrieve impression share data for promoted apps. Returns paginated JSON results directly (synchronous). Supports DAILY and WEEKLY granularity and two report types via options.impressionShareReportType: FIRST_SLOT (first ad position only) and ALL_SLOTS (all ad positions aggregated).
     ///
-    /// A filter on **promotedObjectId** is mandatory.
     /// **Timezone** is fixed to UTC.
-    /// Maximum **pageSize** is 5000. Maximum **2 sort fields**.
+    /// Maximum **pageSize** is 10000. Maximum **2 sort fields**.
+    ///
+    /// **Date range rules** (violations return 400):
+    /// - DAILY: at most 30 days (start and end inclusive).
+    /// - WEEKLY_SUN_SAT: at most 28 days (four Sunday–Saturday weeks); start must be a Sunday.
+    /// - start must be on or after 2020-04-12; end must not be in the future (UTC); start must not be after end.
+    ///
+    /// **Rate limits:** 5 requests per second per user and org; 40 requests per second globally.
     ///
     ///
     /// - Remark: HTTP `POST /insights/apps/impression-share/query`.
@@ -19544,6 +19550,222 @@ public struct Client: APIProtocol {
                 case 500:
                     let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
                     let body: Operations.SearchTermPopularityQuery.Output.InternalServerError.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas._Error.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .internalServerError(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Query app low volume search term data
+    ///
+    /// Retrieve the weekly Low Volume Search Terms report for one ad account: search terms that the standard search term reports hide because they have fewer than 10 impressions for an ad group on a day. Each row is one search term for one app, country or region and fiscal week (Sunday-Saturday). Only terms that meet the privacy conditions are returned.
+    /// A filter on **promotedObjectId** is mandatory.
+    /// **Timezone** is fixed to UTC and **granularity** is WEEKLY_SUN_SAT.
+    /// A fiscal week is returned when its Sunday falls inside the requested time range, so a partial week at the start of the range is not returned. The time range can span at most 28 days, and **start** can be at most 65 weeks in the past.
+    /// Maximum **pageSize** is 5000. Maximum **2 sort fields**. Rows are sorted by impressions, highest first, unless sorting is provided.
+    /// Mandatory fields (always returned): week, promotedObjectId, appName, countryOrRegion, adAccountId, searchTerm, localSpend, impressions, pctLowVolumeImpressions.
+    /// Optional fields: taps, ttr, tapInstalls, tapInstallRate, cpt, tapInstallCPI.
+    /// Amounts are in the ad account's currency.
+    ///
+    ///
+    /// - Remark: HTTP `POST /insights/apps/searchterm-low-volume/query`.
+    /// - Remark: Generated from `#/paths//insights/apps/searchterm-low-volume/query/post(lowVolumeSearchTermQuery)`.
+    public func lowVolumeSearchTermQuery(_ input: Operations.LowVolumeSearchTermQuery.Input) async throws -> Operations.LowVolumeSearchTermQuery.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.LowVolumeSearchTermQuery.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/insights/apps/searchterm-low-volume/query",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                try converter.setHeaderFieldAsURI(
+                    in: &request.headerFields,
+                    name: "X-Ap-Context",
+                    value: input.headers.xApContext
+                )
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.LowVolumeSearchTermQuery.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.LowVolumeSearchTermQueryResponse.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                case 400:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.LowVolumeSearchTermQuery.Output.BadRequest.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas._Error.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .badRequest(.init(body: body))
+                case 401:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.LowVolumeSearchTermQuery.Output.Unauthorized.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas._Error.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .unauthorized(.init(body: body))
+                case 403:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.LowVolumeSearchTermQuery.Output.Forbidden.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas._Error.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .forbidden(.init(body: body))
+                case 404:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.LowVolumeSearchTermQuery.Output.NotFound.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas._Error.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .notFound(.init(body: body))
+                case 429:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.LowVolumeSearchTermQuery.Output.TooManyRequests.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas._Error.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .tooManyRequests(.init(body: body))
+                case 500:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.LowVolumeSearchTermQuery.Output.InternalServerError.Body
                     let chosenContentType = try converter.bestContentType(
                         received: contentType,
                         options: [

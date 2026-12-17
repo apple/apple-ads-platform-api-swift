@@ -146,7 +146,7 @@ public protocol APIProtocol: Sendable {
     ///
     ///         **Optional Filters:**
     ///
-    ///         - `countryOrRegion` (one or more ISO country/region codes). When omitted, all countries or regions with eligible install volume are considered.
+    ///         - `countriesOrRegions` (one or more ISO country/region codes). When omitted, all countries or regions with eligible install volume are considered.
     ///
     ///
     ///         Rate limited to 5 QPS per (user, organization).
@@ -390,7 +390,7 @@ public protocol APIProtocol: Sendable {
     /// | `brandId` | string | EQUALS | Parent brand |
     /// | `businessOrgId` | string | EQUALS | Parent org |
     /// | `groupType` | string (enum) | EQUALS, IN | STATIC or DYNAMIC |
-    /// | `deleted` | boolean | EQUALS | Soft-delete flag |
+    /// | `deleted` | boolean | EQUALS | Soft-delete flag. Defaults to `false` unless an explicit filter is supplied |
     /// | `isAllLocationsGroup` | boolean | EQUALS | All-locations flag |
     /// | `eligibility.status` | string (enum) | EQUALS, IN | Eligibility status |
     /// | `eligibility.blockedGroups.supplyPlacement` | string | CONTAINS_ANY | Blocked placement |
@@ -770,9 +770,15 @@ public protocol APIProtocol: Sendable {
     ///
     /// Retrieve impression share data for promoted apps. Returns paginated JSON results directly (synchronous). Supports DAILY and WEEKLY granularity and two report types via options.impressionShareReportType: FIRST_SLOT (first ad position only) and ALL_SLOTS (all ad positions aggregated).
     ///
-    /// A filter on **promotedObjectId** is mandatory.
     /// **Timezone** is fixed to UTC.
-    /// Maximum **pageSize** is 5000. Maximum **2 sort fields**.
+    /// Maximum **pageSize** is 10000. Maximum **2 sort fields**.
+    ///
+    /// **Date range rules** (violations return 400):
+    /// - DAILY: at most 30 days (start and end inclusive).
+    /// - WEEKLY_SUN_SAT: at most 28 days (four Sunday–Saturday weeks); start must be a Sunday.
+    /// - start must be on or after 2020-04-12; end must not be in the future (UTC); start must not be after end.
+    ///
+    /// **Rate limits:** 5 requests per second per user and org; 40 requests per second globally.
     ///
     ///
     /// - Remark: HTTP `POST /insights/apps/impression-share/query`.
@@ -790,6 +796,21 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /insights/apps/search-term-popularity/query`.
     /// - Remark: Generated from `#/paths//insights/apps/search-term-popularity/query/post(searchTermPopularityQuery)`.
     func searchTermPopularityQuery(_ input: Operations.SearchTermPopularityQuery.Input) async throws -> Operations.SearchTermPopularityQuery.Output
+    /// Query app low volume search term data
+    ///
+    /// Retrieve the weekly Low Volume Search Terms report for one ad account: search terms that the standard search term reports hide because they have fewer than 10 impressions for an ad group on a day. Each row is one search term for one app, country or region and fiscal week (Sunday-Saturday). Only terms that meet the privacy conditions are returned.
+    /// A filter on **promotedObjectId** is mandatory.
+    /// **Timezone** is fixed to UTC and **granularity** is WEEKLY_SUN_SAT.
+    /// A fiscal week is returned when its Sunday falls inside the requested time range, so a partial week at the start of the range is not returned. The time range can span at most 28 days, and **start** can be at most 65 weeks in the past.
+    /// Maximum **pageSize** is 5000. Maximum **2 sort fields**. Rows are sorted by impressions, highest first, unless sorting is provided.
+    /// Mandatory fields (always returned): week, promotedObjectId, appName, countryOrRegion, adAccountId, searchTerm, localSpend, impressions, pctLowVolumeImpressions.
+    /// Optional fields: taps, ttr, tapInstalls, tapInstallRate, cpt, tapInstallCPI.
+    /// Amounts are in the ad account's currency.
+    ///
+    ///
+    /// - Remark: HTTP `POST /insights/apps/searchterm-low-volume/query`.
+    /// - Remark: Generated from `#/paths//insights/apps/searchterm-low-volume/query/post(lowVolumeSearchTermQuery)`.
+    func lowVolumeSearchTermQuery(_ input: Operations.LowVolumeSearchTermQuery.Input) async throws -> Operations.LowVolumeSearchTermQuery.Output
     /// Searches for a list of geo locations
     ///
     /// Searches for a list of geo locations based on specified criteria.
@@ -1095,7 +1116,7 @@ extension APIProtocol {
     ///
     ///         **Optional Filters:**
     ///
-    ///         - `countryOrRegion` (one or more ISO country/region codes). When omitted, all countries or regions with eligible install volume are considered.
+    ///         - `countriesOrRegions` (one or more ISO country/region codes). When omitted, all countries or regions with eligible install volume are considered.
     ///
     ///
     ///         Rate limited to 5 QPS per (user, organization).
@@ -1527,7 +1548,7 @@ extension APIProtocol {
     /// | `brandId` | string | EQUALS | Parent brand |
     /// | `businessOrgId` | string | EQUALS | Parent org |
     /// | `groupType` | string (enum) | EQUALS, IN | STATIC or DYNAMIC |
-    /// | `deleted` | boolean | EQUALS | Soft-delete flag |
+    /// | `deleted` | boolean | EQUALS | Soft-delete flag. Defaults to `false` unless an explicit filter is supplied |
     /// | `isAllLocationsGroup` | boolean | EQUALS | All-locations flag |
     /// | `eligibility.status` | string (enum) | EQUALS, IN | Eligibility status |
     /// | `eligibility.blockedGroups.supplyPlacement` | string | CONTAINS_ANY | Blocked placement |
@@ -2391,9 +2412,15 @@ extension APIProtocol {
     ///
     /// Retrieve impression share data for promoted apps. Returns paginated JSON results directly (synchronous). Supports DAILY and WEEKLY granularity and two report types via options.impressionShareReportType: FIRST_SLOT (first ad position only) and ALL_SLOTS (all ad positions aggregated).
     ///
-    /// A filter on **promotedObjectId** is mandatory.
     /// **Timezone** is fixed to UTC.
-    /// Maximum **pageSize** is 5000. Maximum **2 sort fields**.
+    /// Maximum **pageSize** is 10000. Maximum **2 sort fields**.
+    ///
+    /// **Date range rules** (violations return 400):
+    /// - DAILY: at most 30 days (start and end inclusive).
+    /// - WEEKLY_SUN_SAT: at most 28 days (four Sunday–Saturday weeks); start must be a Sunday.
+    /// - start must be on or after 2020-04-12; end must not be in the future (UTC); start must not be after end.
+    ///
+    /// **Rate limits:** 5 requests per second per user and org; 40 requests per second globally.
     ///
     ///
     /// - Remark: HTTP `POST /insights/apps/impression-share/query`.
@@ -2423,6 +2450,29 @@ extension APIProtocol {
         body: Operations.SearchTermPopularityQuery.Input.Body
     ) async throws -> Operations.SearchTermPopularityQuery.Output {
         try await searchTermPopularityQuery(Operations.SearchTermPopularityQuery.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Query app low volume search term data
+    ///
+    /// Retrieve the weekly Low Volume Search Terms report for one ad account: search terms that the standard search term reports hide because they have fewer than 10 impressions for an ad group on a day. Each row is one search term for one app, country or region and fiscal week (Sunday-Saturday). Only terms that meet the privacy conditions are returned.
+    /// A filter on **promotedObjectId** is mandatory.
+    /// **Timezone** is fixed to UTC and **granularity** is WEEKLY_SUN_SAT.
+    /// A fiscal week is returned when its Sunday falls inside the requested time range, so a partial week at the start of the range is not returned. The time range can span at most 28 days, and **start** can be at most 65 weeks in the past.
+    /// Maximum **pageSize** is 5000. Maximum **2 sort fields**. Rows are sorted by impressions, highest first, unless sorting is provided.
+    /// Mandatory fields (always returned): week, promotedObjectId, appName, countryOrRegion, adAccountId, searchTerm, localSpend, impressions, pctLowVolumeImpressions.
+    /// Optional fields: taps, ttr, tapInstalls, tapInstallRate, cpt, tapInstallCPI.
+    /// Amounts are in the ad account's currency.
+    ///
+    ///
+    /// - Remark: HTTP `POST /insights/apps/searchterm-low-volume/query`.
+    /// - Remark: Generated from `#/paths//insights/apps/searchterm-low-volume/query/post(lowVolumeSearchTermQuery)`.
+    public func lowVolumeSearchTermQuery(
+        headers: Operations.LowVolumeSearchTermQuery.Input.Headers,
+        body: Operations.LowVolumeSearchTermQuery.Input.Body
+    ) async throws -> Operations.LowVolumeSearchTermQuery.Output {
+        try await lowVolumeSearchTermQuery(Operations.LowVolumeSearchTermQuery.Input(
             headers: headers,
             body: body
         ))
@@ -3498,25 +3548,33 @@ public enum Components {
             ///
             /// - Remark: Generated from `#/components/schemas/RecommendationQueryRequest/filters`.
             public var filters: [Components.Schemas.RecommendationFilterCondition]?
+            /// Optional field selection to reduce response payload
+            ///
+            /// - Remark: Generated from `#/components/schemas/RecommendationQueryRequest/fields`.
+            public var fields: [Swift.String]?
             /// Creates a new `RecommendationQueryRequest`.
             ///
             /// - Parameters:
             ///   - pagination:
             ///   - sorting: Sort order for results (multiple fields supported)
             ///   - filters: Filter conditions (promotedObjectId and promotedObjectType are REQUIRED)
+            ///   - fields: Optional field selection to reduce response payload
             public init(
                 pagination: Components.Schemas.RecommendationQueryRequestPagination? = nil,
                 sorting: [Components.Schemas.RecommendationSorting]? = nil,
-                filters: [Components.Schemas.RecommendationFilterCondition]? = nil
+                filters: [Components.Schemas.RecommendationFilterCondition]? = nil,
+                fields: [Swift.String]? = nil
             ) {
                 self.pagination = pagination
                 self.sorting = sorting
                 self.filters = filters
+                self.fields = fields
             }
             public enum CodingKeys: String, CodingKey {
                 case pagination
                 case sorting
                 case filters
+                case fields
             }
         }
         /// Pagination parameters
@@ -3551,7 +3609,7 @@ public enum Components {
         /// Individual filter condition for querying recommendations.
         ///
         /// **Operator Support by Field Type:**
-        /// - String fields: EQUALS, IN, STARTS_WITH, CONTAINS, LIKE
+        /// - String fields: EQUALS, IN, STARTS_WITH, LIKE
         /// - Numeric fields: EQUALS, IN, GREATER_THAN, LESS_THAN, BETWEEN
         /// - Date fields: EQUALS, GREATER_THAN, LESS_THAN
         /// - Enum fields: EQUALS, IN
@@ -4729,8 +4787,8 @@ public enum Components {
             public var promotedObjectId: Swift.String?
             /// Country or region for this suggestion
             ///
-            /// - Remark: Generated from `#/components/schemas/TargetCpaSuggestion/countryOrRegion`.
-            public var countryOrRegion: [Swift.String]?
+            /// - Remark: Generated from `#/components/schemas/TargetCpaSuggestion/countriesOrRegions`.
+            public var countriesOrRegions: [Swift.String]?
             /// - Remark: Generated from `#/components/schemas/TargetCpaSuggestion/suggestedTargetCPA`.
             public var suggestedTargetCPA: Components.Schemas.RecommendationMoney?
             /// App category
@@ -4741,23 +4799,23 @@ public enum Components {
             ///
             /// - Parameters:
             ///   - promotedObjectId: Campaign or app identifier
-            ///   - countryOrRegion: Country or region for this suggestion
+            ///   - countriesOrRegions: Country or region for this suggestion
             ///   - suggestedTargetCPA:
             ///   - appCategory: App category
             public init(
                 promotedObjectId: Swift.String? = nil,
-                countryOrRegion: [Swift.String]? = nil,
+                countriesOrRegions: [Swift.String]? = nil,
                 suggestedTargetCPA: Components.Schemas.RecommendationMoney? = nil,
                 appCategory: Swift.String? = nil
             ) {
                 self.promotedObjectId = promotedObjectId
-                self.countryOrRegion = countryOrRegion
+                self.countriesOrRegions = countriesOrRegions
                 self.suggestedTargetCPA = suggestedTargetCPA
                 self.appCategory = appCategory
             }
             public enum CodingKeys: String, CodingKey {
                 case promotedObjectId
-                case countryOrRegion
+                case countriesOrRegions
                 case suggestedTargetCPA
                 case appCategory
             }
@@ -5693,6 +5751,8 @@ public enum Components {
         }
         /// - Remark: Generated from `#/components/schemas/QueryRequest`.
         public struct QueryRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/QueryRequest/fields`.
+            public var fields: [Swift.String]?
             /// - Remark: Generated from `#/components/schemas/QueryRequest/filters`.
             public var filters: [Components.Schemas.QueryFilter]?
             /// - Remark: Generated from `#/components/schemas/QueryRequest/sorting`.
@@ -5702,19 +5762,23 @@ public enum Components {
             /// Creates a new `QueryRequest`.
             ///
             /// - Parameters:
+            ///   - fields:
             ///   - filters:
             ///   - sorting:
             ///   - pagination:
             public init(
+                fields: [Swift.String]? = nil,
                 filters: [Components.Schemas.QueryFilter]? = nil,
                 sorting: [Components.Schemas.QuerySort]? = nil,
                 pagination: Components.Schemas.QueryPagination? = nil
             ) {
+                self.fields = fields
                 self.filters = filters
                 self.sorting = sorting
                 self.pagination = pagination
             }
             public enum CodingKeys: String, CodingKey {
+                case fields
                 case filters
                 case sorting
                 case pagination
@@ -7727,10 +7791,17 @@ public enum Components {
             public var isAllLocationsGroup: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/LocationGroup/description`.
             public var description: Swift.String?
-            /// Total number of locations in the group (output only)
+            /// Total number of locations in the group (output only). Null while membership is
+            /// still being resolved — e.g. immediately after creating or updating a DYNAMIC group,
+            /// when systemStatus is PENDING. Populated once systemStatus becomes VALID.
+            ///
             ///
             /// - Remark: Generated from `#/components/schemas/LocationGroup/groupTotal`.
-            public var groupTotal: Swift.Int64
+            public var groupTotal: Swift.Int64?
+            /// Soft delete flag (read-only). Deleted groups are excluded from query results by default unless an explicit filter is supplied.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LocationGroup/deleted`.
+            public var deleted: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/LocationGroup/eligibility`.
             public var eligibility: Components.Schemas.Eligibility?
             /// Creates a new `LocationGroup`.
@@ -7748,7 +7819,8 @@ public enum Components {
             ///   - locationIds: Location identifiers for STATIC type
             ///   - isAllLocationsGroup: True for the system-created "All Locations" group (read-only)
             ///   - description:
-            ///   - groupTotal: Total number of locations in the group (output only)
+            ///   - groupTotal: Total number of locations in the group (output only). Null while membership is
+            ///   - deleted: Soft delete flag (read-only). Deleted groups are excluded from query results by default unless an explicit filter is supplied.
             ///   - eligibility:
             public init(
                 id: Swift.String,
@@ -7763,7 +7835,8 @@ public enum Components {
                 locationIds: [Swift.String]? = nil,
                 isAllLocationsGroup: Swift.Bool? = nil,
                 description: Swift.String? = nil,
-                groupTotal: Swift.Int64,
+                groupTotal: Swift.Int64? = nil,
+                deleted: Swift.Bool? = nil,
                 eligibility: Components.Schemas.Eligibility? = nil
             ) {
                 self.id = id
@@ -7779,6 +7852,7 @@ public enum Components {
                 self.isAllLocationsGroup = isAllLocationsGroup
                 self.description = description
                 self.groupTotal = groupTotal
+                self.deleted = deleted
                 self.eligibility = eligibility
             }
             public enum CodingKeys: String, CodingKey {
@@ -7795,6 +7869,7 @@ public enum Components {
                 case isAllLocationsGroup
                 case description
                 case groupTotal
+                case deleted
                 case eligibility
             }
         }
@@ -10619,7 +10694,6 @@ public enum Components {
             public static let productPageUnavailable = AdSystemStatusReason(rawValue: "PRODUCT_PAGE_UNAVAILABLE")
             public static let creativeInvalid = AdSystemStatusReason(rawValue: "CREATIVE_INVALID")
             public static let creativePending = AdSystemStatusReason(rawValue: "CREATIVE_PENDING")
-            public static let creativeLocaleIncompatible = AdSystemStatusReason(rawValue: "CREATIVE_LOCALE_INCOMPATIBLE")
             public init(from decoder: any Decoder) throws {
                 self.rawValue = try decoder.singleValueContainer().decode(String.self)
             }
@@ -10627,7 +10701,7 @@ public enum Components {
                 var container = encoder.singleValueContainer()
                 try container.encode(rawValue)
             }
-            public static var allCases: [AdSystemStatusReason] { [.processing, .pausedBySystem, .pausedByUser, .deletedByUser, .adApprovalCreativeDocExpired, .adApprovalCreativeDocNotSubmitted, .adApprovalCreativeDocPending, .adApprovalCreativeDocRejected, .adApprovalPending, .adApprovalRejected, .creativeSetInvalid, .creativeSetUnsupported, .productPageDeleted, .productPageHidden, .productPageIncompatible, .productPageInsufficientAssets, .productPageUnavailable, .creativeInvalid, .creativePending, .creativeLocaleIncompatible] }
+            public static var allCases: [AdSystemStatusReason] { [.processing, .pausedBySystem, .pausedByUser, .deletedByUser, .adApprovalCreativeDocExpired, .adApprovalCreativeDocNotSubmitted, .adApprovalCreativeDocPending, .adApprovalCreativeDocRejected, .adApprovalPending, .adApprovalRejected, .creativeSetInvalid, .creativeSetUnsupported, .productPageDeleted, .productPageHidden, .productPageIncompatible, .productPageInsufficientAssets, .productPageUnavailable, .creativeInvalid, .creativePending] }
         }
         /// - Remark: Generated from `#/components/schemas/AdUpdate`.
         public struct AdUpdate: Codable, Hashable, Sendable {
@@ -15672,23 +15746,6 @@ public enum Components {
             }
             public static var allCases: [ReportingBillingEvent] { [.taps, .installs, .impressions] }
         }
-        /// Channel type for a reporting campaign's ads.
-        ///
-        /// - Remark: Generated from `#/components/schemas/ReportingAdChannelType`.
-        public struct ReportingAdChannelType: Codable, Hashable, Sendable, RawRepresentable, CaseIterable {
-            public let rawValue: String
-            public init(rawValue: String) { self.rawValue = rawValue }
-            public static let search = ReportingAdChannelType(rawValue: "SEARCH")
-            public static let display = ReportingAdChannelType(rawValue: "DISPLAY")
-            public init(from decoder: any Decoder) throws {
-                self.rawValue = try decoder.singleValueContainer().decode(String.self)
-            }
-            public func encode(to encoder: any Encoder) throws {
-                var container = encoder.singleValueContainer()
-                try container.encode(rawValue)
-            }
-            public static var allCases: [ReportingAdChannelType] { [.search, .display] }
-        }
         /// Pricing model for a reporting ad group.
         ///
         /// - Remark: Generated from `#/components/schemas/ReportingPricingModel`.
@@ -17937,26 +17994,6 @@ public enum Components {
             public var lifetimeBudget: Components.Schemas.ReportingMoney?
             /// - Remark: Generated from `#/components/schemas/AppsReportingCampaign/dailyBudget`.
             public var dailyBudget: Components.Schemas.ReportingMoney?
-            /// - Remark: Generated from `#/components/schemas/AppsReportingCampaign/adChannelType`.
-            public struct AdChannelTypePayload: Codable, Hashable, Sendable {
-                /// - Remark: Generated from `#/components/schemas/AppsReportingCampaign/adChannelType/value1`.
-                public var value1: Components.Schemas.ReportingAdChannelType
-                /// Creates a new `AdChannelTypePayload`.
-                ///
-                /// - Parameters:
-                ///   - value1:
-                public init(value1: Components.Schemas.ReportingAdChannelType) {
-                    self.value1 = value1
-                }
-                public init(from decoder: any Swift.Decoder) throws {
-                    self.value1 = try decoder.decodeFromSingleValueContainer()
-                }
-                public func encode(to encoder: any Swift.Encoder) throws {
-                    try encoder.encodeToSingleValueContainer(self.value1)
-                }
-            }
-            /// - Remark: Generated from `#/components/schemas/AppsReportingCampaign/adChannelType`.
-            public var adChannelType: Components.Schemas.AppsReportingCampaign.AdChannelTypePayload?
             /// - Remark: Generated from `#/components/schemas/AppsReportingCampaign/bidStrategy`.
             public var bidStrategy: Components.Schemas.ReportingBidStrategy?
             /// Country or region groupBy dimension value.
@@ -18010,7 +18047,6 @@ public enum Components {
             ///   - targeting:
             ///   - lifetimeBudget:
             ///   - dailyBudget:
-            ///   - adChannelType:
             ///   - bidStrategy:
             ///   - countryOrRegion: Country or region groupBy dimension value.
             ///   - deviceClass: Device class groupBy dimension value.
@@ -18040,7 +18076,6 @@ public enum Components {
                 targeting: Components.Schemas.AppsTargetingProjection? = nil,
                 lifetimeBudget: Components.Schemas.ReportingMoney? = nil,
                 dailyBudget: Components.Schemas.ReportingMoney? = nil,
-                adChannelType: Components.Schemas.AppsReportingCampaign.AdChannelTypePayload? = nil,
                 bidStrategy: Components.Schemas.ReportingBidStrategy? = nil,
                 countryOrRegion: Swift.String? = nil,
                 deviceClass: Swift.String? = nil,
@@ -18070,7 +18105,6 @@ public enum Components {
                 self.targeting = targeting
                 self.lifetimeBudget = lifetimeBudget
                 self.dailyBudget = dailyBudget
-                self.adChannelType = adChannelType
                 self.bidStrategy = bidStrategy
                 self.countryOrRegion = countryOrRegion
                 self.deviceClass = deviceClass
@@ -18101,7 +18135,6 @@ public enum Components {
                 case targeting
                 case lifetimeBudget
                 case dailyBudget
-                case adChannelType
                 case bidStrategy
                 case countryOrRegion
                 case deviceClass
@@ -18216,26 +18249,6 @@ public enum Components {
             public var lifetimeBudget: Components.Schemas.ReportingMoney?
             /// - Remark: Generated from `#/components/schemas/BrandsReportingCampaign/dailyBudget`.
             public var dailyBudget: Components.Schemas.ReportingMoney?
-            /// - Remark: Generated from `#/components/schemas/BrandsReportingCampaign/adChannelType`.
-            public struct AdChannelTypePayload: Codable, Hashable, Sendable {
-                /// - Remark: Generated from `#/components/schemas/BrandsReportingCampaign/adChannelType/value1`.
-                public var value1: Components.Schemas.ReportingAdChannelType
-                /// Creates a new `AdChannelTypePayload`.
-                ///
-                /// - Parameters:
-                ///   - value1:
-                public init(value1: Components.Schemas.ReportingAdChannelType) {
-                    self.value1 = value1
-                }
-                public init(from decoder: any Swift.Decoder) throws {
-                    self.value1 = try decoder.decodeFromSingleValueContainer()
-                }
-                public func encode(to encoder: any Swift.Encoder) throws {
-                    try encoder.encodeToSingleValueContainer(self.value1)
-                }
-            }
-            /// - Remark: Generated from `#/components/schemas/BrandsReportingCampaign/adChannelType`.
-            public var adChannelType: Components.Schemas.BrandsReportingCampaign.AdChannelTypePayload?
             /// - Remark: Generated from `#/components/schemas/BrandsReportingCampaign/bidStrategy`.
             public var bidStrategy: Components.Schemas.ReportingBidStrategy?
             /// Device class groupBy dimension value.
@@ -18273,7 +18286,6 @@ public enum Components {
             ///   - targeting:
             ///   - lifetimeBudget:
             ///   - dailyBudget:
-            ///   - adChannelType:
             ///   - bidStrategy:
             ///   - deviceClass: Device class groupBy dimension value.
             ///   - locationId: Location ID groupBy dimension value.
@@ -18299,7 +18311,6 @@ public enum Components {
                 targeting: Components.Schemas.BrandsTargetingProjection? = nil,
                 lifetimeBudget: Components.Schemas.ReportingMoney? = nil,
                 dailyBudget: Components.Schemas.ReportingMoney? = nil,
-                adChannelType: Components.Schemas.BrandsReportingCampaign.AdChannelTypePayload? = nil,
                 bidStrategy: Components.Schemas.ReportingBidStrategy? = nil,
                 deviceClass: Swift.String? = nil,
                 locationId: Swift.String? = nil,
@@ -18325,7 +18336,6 @@ public enum Components {
                 self.targeting = targeting
                 self.lifetimeBudget = lifetimeBudget
                 self.dailyBudget = dailyBudget
-                self.adChannelType = adChannelType
                 self.bidStrategy = bidStrategy
                 self.deviceClass = deviceClass
                 self.locationId = locationId
@@ -18352,7 +18362,6 @@ public enum Components {
                 case targeting
                 case lifetimeBudget
                 case dailyBudget
-                case adChannelType
                 case bidStrategy
                 case deviceClass
                 case locationId
@@ -19678,41 +19687,115 @@ public enum Components {
                 case suggestedBidAmount
             }
         }
-        /// Request body for the impression share query endpoint. A filter on promotedObjectId is mandatory. Timezone is fixed to UTC.
+        /// Request body for the impression share query endpoint. Timezone is fixed to UTC.
         ///
         ///
         /// - Remark: Generated from `#/components/schemas/ImpressionShareQueryRequest`.
         public struct ImpressionShareQueryRequest: Codable, Hashable, Sendable {
-            /// Filter conditions. At minimum, a promotedObjectId filter must be provided.
+            /// - Remark: Generated from `#/components/schemas/ImpressionShareQueryRequest/FieldsPayload`.
+            public struct FieldsPayloadPayload: Codable, Hashable, Sendable, RawRepresentable, CaseIterable {
+                public let rawValue: String
+                public init(rawValue: String) { self.rawValue = rawValue }
+                public static let day = FieldsPayloadPayload(rawValue: "day")
+                public static let week = FieldsPayloadPayload(rawValue: "week")
+                public static let appName = FieldsPayloadPayload(rawValue: "appName")
+                public static let promotedObjectId = FieldsPayloadPayload(rawValue: "promotedObjectId")
+                public static let countryOrRegion = FieldsPayloadPayload(rawValue: "countryOrRegion")
+                public static let searchTerm = FieldsPayloadPayload(rawValue: "searchTerm")
+                public static let lowImpressionShare = FieldsPayloadPayload(rawValue: "lowImpressionShare")
+                public static let highImpressionShare = FieldsPayloadPayload(rawValue: "highImpressionShare")
+                public static let rank = FieldsPayloadPayload(rawValue: "rank")
+                public static let searchPopularity1to5 = FieldsPayloadPayload(rawValue: "searchPopularity1to5")
+                public init(from decoder: any Decoder) throws {
+                    self.rawValue = try decoder.singleValueContainer().decode(String.self)
+                }
+                public func encode(to encoder: any Encoder) throws {
+                    var container = encoder.singleValueContainer()
+                    try container.encode(rawValue)
+                }
+                public static var allCases: [FieldsPayloadPayload] { [.day, .week, .appName, .promotedObjectId, .countryOrRegion, .searchTerm, .lowImpressionShare, .highImpressionShare, .rank, .searchPopularity1to5] }
+            }
+            /// Optional. Columns to include in each response row. If omitted, null, or empty, all columns are returned. The date column (day for DAILY, week for WEEKLY_SUN_SAT) is added automatically based on granularity. day cannot be requested with WEEKLY_SUN_SAT, and week cannot be requested with DAILY. rank is returned only when explicitly requested (or when fields is omitted).
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/ImpressionShareQueryRequest/fields`.
+            public typealias FieldsPayload = [Components.Schemas.ImpressionShareQueryRequest.FieldsPayloadPayload]
+            /// Optional. Columns to include in each response row. If omitted, null, or empty, all columns are returned. The date column (day for DAILY, week for WEEKLY_SUN_SAT) is added automatically based on granularity. day cannot be requested with WEEKLY_SUN_SAT, and week cannot be requested with DAILY. rank is returned only when explicitly requested (or when fields is omitted).
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/ImpressionShareQueryRequest/fields`.
+            public var fields: Components.Schemas.ImpressionShareQueryRequest.FieldsPayload?
+            /// Optional filter conditions. Allowed operators per field:
+            ///
+            /// - day: IN, BETWEEN
+            /// - week: IN (values must be Sunday dates)
+            /// - promotedObjectId: IN
+            /// - countryOrRegion: EQUALS, IN
+            /// - appName, searchTerm: EQUALS, IN, CONTAINS, STARTS_WITH
+            /// - lowImpressionShare, highImpressionShare: GREATER_THAN, LESS_THAN,
+            ///   GREATER_THAN_OR_EQUAL_TO, LESS_THAN_OR_EQUAL_TO, BETWEEN (values 0-1)
+            /// - rank: EQUALS, GREATER_THAN, LESS_THAN, GREATER_THAN_OR_EQUAL_TO,
+            ///   LESS_THAN_OR_EQUAL_TO, BETWEEN (values >= 1)
+            /// - searchPopularity1to5: EQUALS, GREATER_THAN, LESS_THAN,
+            ///   GREATER_THAN_OR_EQUAL_TO, LESS_THAN_OR_EQUAL_TO, BETWEEN (values 1-5)
+            ///
+            /// day filters cannot be used with WEEKLY_SUN_SAT, and week filters cannot be
+            /// used with DAILY.
             ///
             ///
             /// - Remark: Generated from `#/components/schemas/ImpressionShareQueryRequest/filters`.
-            public var filters: [Components.Schemas.Filter]
-            /// Sort criteria. Maximum 2 sort fields.
+            public var filters: [Components.Schemas.Filter]?
+            /// Sort criteria. Maximum 2 sort fields. Any response field can be sorted on. Default: day DESC for DAILY, week DESC for WEEKLY_SUN_SAT.
+            ///
             ///
             /// - Remark: Generated from `#/components/schemas/ImpressionShareQueryRequest/sorting`.
             public var sorting: [Components.Schemas.Sorting]?
             /// - Remark: Generated from `#/components/schemas/ImpressionShareQueryRequest/timeRange`.
             public var timeRange: Components.Schemas.ImpressionShareTimeRange
+            /// Pagination. Default pageSize is 100; maximum pageSize is 10000.
+            ///
             /// - Remark: Generated from `#/components/schemas/ImpressionShareQueryRequest/pagination`.
-            public var pagination: Components.Schemas.RequestPagination?
+            public struct PaginationPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ImpressionShareQueryRequest/pagination/value1`.
+                public var value1: Components.Schemas.RequestPagination
+                /// Creates a new `PaginationPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                public init(value1: Components.Schemas.RequestPagination) {
+                    self.value1 = value1
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// Pagination. Default pageSize is 100; maximum pageSize is 10000.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ImpressionShareQueryRequest/pagination`.
+            public var pagination: Components.Schemas.ImpressionShareQueryRequest.PaginationPayload?
             /// - Remark: Generated from `#/components/schemas/ImpressionShareQueryRequest/options`.
             public var options: Components.Schemas.ImpressionShareOptions?
             /// Creates a new `ImpressionShareQueryRequest`.
             ///
             /// - Parameters:
-            ///   - filters: Filter conditions. At minimum, a promotedObjectId filter must be provided.
-            ///   - sorting: Sort criteria. Maximum 2 sort fields.
+            ///   - fields: Optional. Columns to include in each response row. If omitted, null, or empty, all columns are returned. The date column (day for DAILY, week for WEEKLY_SUN_SAT) is added automatically based on granularity. day cannot be requested with WEEKLY_SUN_SAT, and week cannot be requested with DAILY. rank is returned only when explicitly requested (or when fields is omitted).
+            ///   - filters: Optional filter conditions. Allowed operators per field:
+            ///   - sorting: Sort criteria. Maximum 2 sort fields. Any response field can be sorted on. Default: day DESC for DAILY, week DESC for WEEKLY_SUN_SAT.
             ///   - timeRange:
-            ///   - pagination:
+            ///   - pagination: Pagination. Default pageSize is 100; maximum pageSize is 10000.
             ///   - options:
             public init(
-                filters: [Components.Schemas.Filter],
+                fields: Components.Schemas.ImpressionShareQueryRequest.FieldsPayload? = nil,
+                filters: [Components.Schemas.Filter]? = nil,
                 sorting: [Components.Schemas.Sorting]? = nil,
                 timeRange: Components.Schemas.ImpressionShareTimeRange,
-                pagination: Components.Schemas.RequestPagination? = nil,
+                pagination: Components.Schemas.ImpressionShareQueryRequest.PaginationPayload? = nil,
                 options: Components.Schemas.ImpressionShareOptions? = nil
             ) {
+                self.fields = fields
                 self.filters = filters
                 self.sorting = sorting
                 self.timeRange = timeRange
@@ -19720,6 +19803,7 @@ public enum Components {
                 self.options = options
             }
             public enum CodingKeys: String, CodingKey {
+                case fields
                 case filters
                 case sorting
                 case timeRange
@@ -19731,15 +19815,17 @@ public enum Components {
         ///
         /// - Remark: Generated from `#/components/schemas/ImpressionShareTimeRange`.
         public struct ImpressionShareTimeRange: Codable, Hashable, Sendable {
-            /// Start date in YYYY-MM-DD format.
+            /// Start date in YYYY-MM-DD format. Must be on or after 2020-04-12. Must be a Sunday when granularity is WEEKLY_SUN_SAT.
+            ///
             ///
             /// - Remark: Generated from `#/components/schemas/ImpressionShareTimeRange/start`.
             public var start: Swift.String
-            /// End date in YYYY-MM-DD format.
+            /// End date in YYYY-MM-DD format (inclusive). Must not be in the future (UTC). The range may span at most 30 days for DAILY and 28 days for WEEKLY_SUN_SAT.
+            ///
             ///
             /// - Remark: Generated from `#/components/schemas/ImpressionShareTimeRange/end`.
             public var end: Swift.String
-            /// Fixed to UTC. Not user-configurable.
+            /// Optional. Fixed to UTC; any other value is rejected.
             ///
             /// - Remark: Generated from `#/components/schemas/ImpressionShareTimeRange/timeZone`.
             public struct TimeZonePayload: Codable, Hashable, Sendable, RawRepresentable, CaseIterable {
@@ -19755,7 +19841,7 @@ public enum Components {
                 }
                 public static var allCases: [TimeZonePayload] { [.utc] }
             }
-            /// Fixed to UTC. Not user-configurable.
+            /// Optional. Fixed to UTC; any other value is rejected.
             ///
             /// - Remark: Generated from `#/components/schemas/ImpressionShareTimeRange/timeZone`.
             public var timeZone: Components.Schemas.ImpressionShareTimeRange.TimeZonePayload?
@@ -19785,9 +19871,9 @@ public enum Components {
             /// Creates a new `ImpressionShareTimeRange`.
             ///
             /// - Parameters:
-            ///   - start: Start date in YYYY-MM-DD format.
-            ///   - end: End date in YYYY-MM-DD format.
-            ///   - timeZone: Fixed to UTC. Not user-configurable.
+            ///   - start: Start date in YYYY-MM-DD format. Must be on or after 2020-04-12. Must be a Sunday when granularity is WEEKLY_SUN_SAT.
+            ///   - end: End date in YYYY-MM-DD format (inclusive). Must not be in the future (UTC). The range may span at most 30 days for DAILY and 28 days for WEEKLY_SUN_SAT.
+            ///   - timeZone: Optional. Fixed to UTC; any other value is rejected.
             ///   - granularity: DAILY: daily aggregation, uses day date field. WEEKLY_SUN_SAT: fixed weekly aggregation (Sunday-Saturday), uses week date field.
             public init(
                 start: Swift.String,
@@ -19993,6 +20079,36 @@ public enum Components {
         ///
         /// - Remark: Generated from `#/components/schemas/SearchTermPopularityQueryRequest`.
         public struct SearchTermPopularityQueryRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SearchTermPopularityQueryRequest/FieldsPayload`.
+            public struct FieldsPayloadPayload: Codable, Hashable, Sendable, RawRepresentable, CaseIterable {
+                public let rawValue: String
+                public init(rawValue: String) { self.rawValue = rawValue }
+                public static let countryOrRegion = FieldsPayloadPayload(rawValue: "countryOrRegion")
+                public static let genre = FieldsPayloadPayload(rawValue: "genre")
+                public static let searchTerm = FieldsPayloadPayload(rawValue: "searchTerm")
+                public static let rankInGenre = FieldsPayloadPayload(rawValue: "rankInGenre")
+                public static let searchPopularityInGenre = FieldsPayloadPayload(rawValue: "searchPopularityInGenre")
+                public static let searchPopularity1to100 = FieldsPayloadPayload(rawValue: "searchPopularity1to100")
+                public static let searchPopularity1to5 = FieldsPayloadPayload(rawValue: "searchPopularity1to5")
+                public init(from decoder: any Decoder) throws {
+                    self.rawValue = try decoder.singleValueContainer().decode(String.self)
+                }
+                public func encode(to encoder: any Encoder) throws {
+                    var container = encoder.singleValueContainer()
+                    try container.encode(rawValue)
+                }
+                public static var allCases: [FieldsPayloadPayload] { [.countryOrRegion, .genre, .searchTerm, .rankInGenre, .searchPopularityInGenre, .searchPopularity1to100, .searchPopularity1to5] }
+            }
+            /// Fields to include in each response row. Mandatory fields (countryOrRegion, genre, searchTerm, and the date field for the selected granularity) are always returned regardless of this array. Optional fields: rankInGenre, searchPopularityInGenre, searchPopularity1to100, searchPopularity1to5.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/SearchTermPopularityQueryRequest/fields`.
+            public typealias FieldsPayload = [Components.Schemas.SearchTermPopularityQueryRequest.FieldsPayloadPayload]
+            /// Fields to include in each response row. Mandatory fields (countryOrRegion, genre, searchTerm, and the date field for the selected granularity) are always returned regardless of this array. Optional fields: rankInGenre, searchPopularityInGenre, searchPopularity1to100, searchPopularity1to5.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/SearchTermPopularityQueryRequest/fields`.
+            public var fields: Components.Schemas.SearchTermPopularityQueryRequest.FieldsPayload
             /// Filter conditions to narrow results.
             ///
             /// - Remark: Generated from `#/components/schemas/SearchTermPopularityQueryRequest/filters`.
@@ -20008,22 +20124,26 @@ public enum Components {
             /// Creates a new `SearchTermPopularityQueryRequest`.
             ///
             /// - Parameters:
+            ///   - fields: Fields to include in each response row. Mandatory fields (countryOrRegion, genre, searchTerm, and the date field for the selected granularity) are always returned regardless of this array. Optional fields: rankInGenre, searchPopularityInGenre, searchPopularity1to100, searchPopularity1to5.
             ///   - filters: Filter conditions to narrow results.
             ///   - sorting: Sort criteria. Maximum 2 sort fields. Default genre ASC, rankInGenre ASC.
             ///   - timeRange:
             ///   - pagination:
             public init(
+                fields: Components.Schemas.SearchTermPopularityQueryRequest.FieldsPayload,
                 filters: [Components.Schemas.Filter]? = nil,
                 sorting: [Components.Schemas.Sorting]? = nil,
                 timeRange: Components.Schemas.SearchTermPopularityTimeRange,
                 pagination: Components.Schemas.RequestPagination? = nil
             ) {
+                self.fields = fields
                 self.filters = filters
                 self.sorting = sorting
                 self.timeRange = timeRange
                 self.pagination = pagination
             }
             public enum CodingKeys: String, CodingKey {
+                case fields
                 case filters
                 case sorting
                 case timeRange
@@ -20248,6 +20368,405 @@ public enum Components {
                 case searchPopularityInGenre
                 case searchPopularity1to100
                 case searchPopularity1to5
+            }
+        }
+        /// Field names of a low volume search term row. Mandatory fields (week, promotedObjectId, appName, countryOrRegion, adAccountId, searchTerm, localSpend, impressions and pctLowVolumeImpressions) are always returned. The others are optional.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermField`.
+        public struct LowVolumeSearchTermField: Codable, Hashable, Sendable, RawRepresentable, CaseIterable {
+            public let rawValue: String
+            public init(rawValue: String) { self.rawValue = rawValue }
+            public static let week = LowVolumeSearchTermField(rawValue: "week")
+            public static let promotedObjectId = LowVolumeSearchTermField(rawValue: "promotedObjectId")
+            public static let appName = LowVolumeSearchTermField(rawValue: "appName")
+            public static let countryOrRegion = LowVolumeSearchTermField(rawValue: "countryOrRegion")
+            public static let adAccountId = LowVolumeSearchTermField(rawValue: "adAccountId")
+            public static let searchTerm = LowVolumeSearchTermField(rawValue: "searchTerm")
+            public static let localSpend = LowVolumeSearchTermField(rawValue: "localSpend")
+            public static let impressions = LowVolumeSearchTermField(rawValue: "impressions")
+            public static let pctLowVolumeImpressions = LowVolumeSearchTermField(rawValue: "pctLowVolumeImpressions")
+            public static let taps = LowVolumeSearchTermField(rawValue: "taps")
+            public static let ttr = LowVolumeSearchTermField(rawValue: "ttr")
+            public static let tapInstalls = LowVolumeSearchTermField(rawValue: "tapInstalls")
+            public static let tapInstallRate = LowVolumeSearchTermField(rawValue: "tapInstallRate")
+            public static let cpt = LowVolumeSearchTermField(rawValue: "cpt")
+            public static let tapInstallCPI = LowVolumeSearchTermField(rawValue: "tapInstallCPI")
+            public init(from decoder: any Decoder) throws {
+                self.rawValue = try decoder.singleValueContainer().decode(String.self)
+            }
+            public func encode(to encoder: any Encoder) throws {
+                var container = encoder.singleValueContainer()
+                try container.encode(rawValue)
+            }
+            public static var allCases: [LowVolumeSearchTermField] { [.week, .promotedObjectId, .appName, .countryOrRegion, .adAccountId, .searchTerm, .localSpend, .impressions, .pctLowVolumeImpressions, .taps, .ttr, .tapInstalls, .tapInstallRate, .cpt, .tapInstallCPI] }
+        }
+        /// Fixed to UTC. Not user-configurable.
+        ///
+        /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermTimeZone`.
+        public struct LowVolumeSearchTermTimeZone: Codable, Hashable, Sendable, RawRepresentable, CaseIterable {
+            public let rawValue: String
+            public init(rawValue: String) { self.rawValue = rawValue }
+            public static let utc = LowVolumeSearchTermTimeZone(rawValue: "UTC")
+            public init(from decoder: any Decoder) throws {
+                self.rawValue = try decoder.singleValueContainer().decode(String.self)
+            }
+            public func encode(to encoder: any Encoder) throws {
+                var container = encoder.singleValueContainer()
+                try container.encode(rawValue)
+            }
+            public static var allCases: [LowVolumeSearchTermTimeZone] { [.utc] }
+        }
+        /// WEEKLY_SUN_SAT: fixed weekly aggregation (Sunday-Saturday). A week is returned when its Sunday falls inside the time range.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermGranularity`.
+        public struct LowVolumeSearchTermGranularity: Codable, Hashable, Sendable, RawRepresentable, CaseIterable {
+            public let rawValue: String
+            public init(rawValue: String) { self.rawValue = rawValue }
+            public static let weeklySunSat = LowVolumeSearchTermGranularity(rawValue: "WEEKLY_SUN_SAT")
+            public init(from decoder: any Decoder) throws {
+                self.rawValue = try decoder.singleValueContainer().decode(String.self)
+            }
+            public func encode(to encoder: any Encoder) throws {
+                var container = encoder.singleValueContainer()
+                try container.encode(rawValue)
+            }
+            public static var allCases: [LowVolumeSearchTermGranularity] { [.weeklySunSat] }
+        }
+        /// Request body for the low volume search term query endpoint. A filter on promotedObjectId is mandatory. Timezone is fixed to UTC.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermQueryRequest`.
+        public struct LowVolumeSearchTermQueryRequest: Codable, Hashable, Sendable {
+            /// Fields to include in each response row. Mandatory fields (week, promotedObjectId, appName, countryOrRegion, adAccountId, searchTerm, localSpend, impressions and pctLowVolumeImpressions) are always returned regardless of this array. Optional fields: taps, ttr, tapInstalls, tapInstallRate, cpt, tapInstallCPI. If omitted or empty, all fields are returned.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermQueryRequest/fields`.
+            public var fields: [Components.Schemas.LowVolumeSearchTermField]?
+            /// Filter conditions. A promotedObjectId filter must be provided.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermQueryRequest/filters`.
+            public var filters: [Components.Schemas.Filter]
+            /// Sort criteria. Maximum 2 sort fields. Default impressions DESC.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermQueryRequest/sorting`.
+            public var sorting: [Components.Schemas.Sorting]?
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermQueryRequest/timeRange`.
+            public var timeRange: Components.Schemas.LowVolumeSearchTermTimeRange
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermQueryRequest/pagination`.
+            public var pagination: Components.Schemas.RequestPagination?
+            /// Creates a new `LowVolumeSearchTermQueryRequest`.
+            ///
+            /// - Parameters:
+            ///   - fields: Fields to include in each response row. Mandatory fields (week, promotedObjectId, appName, countryOrRegion, adAccountId, searchTerm, localSpend, impressions and pctLowVolumeImpressions) are always returned regardless of this array. Optional fields: taps, ttr, tapInstalls, tapInstallRate, cpt, tapInstallCPI. If omitted or empty, all fields are returned.
+            ///   - filters: Filter conditions. A promotedObjectId filter must be provided.
+            ///   - sorting: Sort criteria. Maximum 2 sort fields. Default impressions DESC.
+            ///   - timeRange:
+            ///   - pagination:
+            public init(
+                fields: [Components.Schemas.LowVolumeSearchTermField]? = nil,
+                filters: [Components.Schemas.Filter],
+                sorting: [Components.Schemas.Sorting]? = nil,
+                timeRange: Components.Schemas.LowVolumeSearchTermTimeRange,
+                pagination: Components.Schemas.RequestPagination? = nil
+            ) {
+                self.fields = fields
+                self.filters = filters
+                self.sorting = sorting
+                self.timeRange = timeRange
+                self.pagination = pagination
+            }
+            public enum CodingKeys: String, CodingKey {
+                case fields
+                case filters
+                case sorting
+                case timeRange
+                case pagination
+            }
+        }
+        /// Time range for low volume search term queries. Timezone is fixed to UTC. The range can span at most 28 days and start can be at most 65 weeks in the past.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermTimeRange`.
+        public struct LowVolumeSearchTermTimeRange: Codable, Hashable, Sendable {
+            /// Start date in YYYY-MM-DD format.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermTimeRange/start`.
+            public var start: Swift.String
+            /// End date in YYYY-MM-DD format.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermTimeRange/end`.
+            public var end: Swift.String
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermTimeRange/timeZone`.
+            public var timeZone: Components.Schemas.LowVolumeSearchTermTimeZone?
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermTimeRange/granularity`.
+            public var granularity: Components.Schemas.LowVolumeSearchTermGranularity
+            /// Creates a new `LowVolumeSearchTermTimeRange`.
+            ///
+            /// - Parameters:
+            ///   - start: Start date in YYYY-MM-DD format.
+            ///   - end: End date in YYYY-MM-DD format.
+            ///   - timeZone:
+            ///   - granularity:
+            public init(
+                start: Swift.String,
+                end: Swift.String,
+                timeZone: Components.Schemas.LowVolumeSearchTermTimeZone? = nil,
+                granularity: Components.Schemas.LowVolumeSearchTermGranularity
+            ) {
+                self.start = start
+                self.end = end
+                self.timeZone = timeZone
+                self.granularity = granularity
+            }
+            public enum CodingKeys: String, CodingKey {
+                case start
+                case end
+                case timeZone
+                case granularity
+            }
+        }
+        /// Response wrapper for low volume search term query results.
+        ///
+        /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermQueryResponse`.
+        public struct LowVolumeSearchTermQueryResponse: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermQueryResponse/result`.
+            public var result: Components.Schemas.LowVolumeSearchTermResultContainer?
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermQueryResponse/pagination`.
+            public var pagination: Components.Schemas.ResponsePagination?
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermQueryResponse/error`.
+            public var error: Components.Schemas._Error?
+            /// Creates a new `LowVolumeSearchTermQueryResponse`.
+            ///
+            /// - Parameters:
+            ///   - result:
+            ///   - pagination:
+            ///   - error:
+            public init(
+                result: Components.Schemas.LowVolumeSearchTermResultContainer? = nil,
+                pagination: Components.Schemas.ResponsePagination? = nil,
+                error: Components.Schemas._Error? = nil
+            ) {
+                self.result = result
+                self.pagination = pagination
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case result
+                case pagination
+                case error
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermResultContainer`.
+        public struct LowVolumeSearchTermResultContainer: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermResultContainer/rows`.
+            public var rows: [Components.Schemas.LowVolumeSearchTermRow]?
+            /// Creates a new `LowVolumeSearchTermResultContainer`.
+            ///
+            /// - Parameters:
+            ///   - rows:
+            public init(rows: [Components.Schemas.LowVolumeSearchTermRow]? = nil) {
+                self.rows = rows
+            }
+            public enum CodingKeys: String, CodingKey {
+                case rows
+            }
+        }
+        /// A single low volume search term data row: one search term for one app, country or region and fiscal week.
+        ///
+        ///
+        /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow`.
+        public struct LowVolumeSearchTermRow: Codable, Hashable, Sendable {
+            /// Start date of the fiscal week, a Sunday (YYYY-MM-DD).
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/week`.
+            public var week: Swift.String?
+            /// The Adam ID (App Store app identifier) of the promoted app.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/promotedObjectId`.
+            public var promotedObjectId: Swift.String?
+            /// Name of the promoted app. Null when the app name is not available.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/appName`.
+            public var appName: Swift.String?
+            /// ISO country or region code (e.g., US, CA, GB).
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/countryOrRegion`.
+            public var countryOrRegion: Swift.String?
+            /// The ad account (campaign group) the row belongs to.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/adAccountId`.
+            public var adAccountId: Swift.String?
+            /// The search term.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/searchTerm`.
+            public var searchTerm: Swift.String?
+            /// Total spend for the row, in the ad account's currency.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/localSpend`.
+            public struct LocalSpendPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/localSpend/value1`.
+                public var value1: Components.Schemas.Money
+                /// Creates a new `LocalSpendPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                public init(value1: Components.Schemas.Money) {
+                    self.value1 = value1
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// Total spend for the row, in the ad account's currency.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/localSpend`.
+            public var localSpend: Components.Schemas.LowVolumeSearchTermRow.LocalSpendPayload?
+            /// Number of impressions for the search term during the week.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/impressions`.
+            public var impressions: Swift.Int64?
+            /// Whole percent (0-100) of the search term's impressions that the standard search term reports hide because they fall on an ad group and day with fewer than 10 impressions. 0 means none were hidden and 100 means all were hidden.
+            ///
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/pctLowVolumeImpressions`.
+            public var pctLowVolumeImpressions: Swift.Int?
+            /// Number of taps for the search term during the week.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/taps`.
+            public var taps: Swift.Int64?
+            /// Tap-through rate (taps divided by impressions). Null when impressions is 0.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/ttr`.
+            public var ttr: Swift.Double?
+            /// Number of installs attributed to taps (tap-through installs) during the week.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/tapInstalls`.
+            public var tapInstalls: Swift.Int64?
+            /// Conversion rate from taps to tap-through installs (tapInstalls divided by taps). Null when taps is 0.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/tapInstallRate`.
+            public var tapInstallRate: Swift.Double?
+            /// Average cost per tap (localSpend divided by taps), in the ad account's currency. Null when taps is 0.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/cpt`.
+            public struct CptPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/cpt/value1`.
+                public var value1: Components.Schemas.Money
+                /// Creates a new `CptPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                public init(value1: Components.Schemas.Money) {
+                    self.value1 = value1
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// Average cost per tap (localSpend divided by taps), in the ad account's currency. Null when taps is 0.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/cpt`.
+            public var cpt: Components.Schemas.LowVolumeSearchTermRow.CptPayload?
+            /// Average cost per tap-through install (localSpend divided by tapInstalls), in the ad account's currency. Null when tapInstalls is 0.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/tapInstallCPI`.
+            public struct TapInstallCPIPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/tapInstallCPI/value1`.
+                public var value1: Components.Schemas.Money
+                /// Creates a new `TapInstallCPIPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                public init(value1: Components.Schemas.Money) {
+                    self.value1 = value1
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// Average cost per tap-through install (localSpend divided by tapInstalls), in the ad account's currency. Null when tapInstalls is 0.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LowVolumeSearchTermRow/tapInstallCPI`.
+            public var tapInstallCPI: Components.Schemas.LowVolumeSearchTermRow.TapInstallCPIPayload?
+            /// Creates a new `LowVolumeSearchTermRow`.
+            ///
+            /// - Parameters:
+            ///   - week: Start date of the fiscal week, a Sunday (YYYY-MM-DD).
+            ///   - promotedObjectId: The Adam ID (App Store app identifier) of the promoted app.
+            ///   - appName: Name of the promoted app. Null when the app name is not available.
+            ///   - countryOrRegion: ISO country or region code (e.g., US, CA, GB).
+            ///   - adAccountId: The ad account (campaign group) the row belongs to.
+            ///   - searchTerm: The search term.
+            ///   - localSpend: Total spend for the row, in the ad account's currency.
+            ///   - impressions: Number of impressions for the search term during the week.
+            ///   - pctLowVolumeImpressions: Whole percent (0-100) of the search term's impressions that the standard search term reports hide because they fall on an ad group and day with fewer than 10 impressions. 0 means none were hidden and 100 means all were hidden.
+            ///   - taps: Number of taps for the search term during the week.
+            ///   - ttr: Tap-through rate (taps divided by impressions). Null when impressions is 0.
+            ///   - tapInstalls: Number of installs attributed to taps (tap-through installs) during the week.
+            ///   - tapInstallRate: Conversion rate from taps to tap-through installs (tapInstalls divided by taps). Null when taps is 0.
+            ///   - cpt: Average cost per tap (localSpend divided by taps), in the ad account's currency. Null when taps is 0.
+            ///   - tapInstallCPI: Average cost per tap-through install (localSpend divided by tapInstalls), in the ad account's currency. Null when tapInstalls is 0.
+            public init(
+                week: Swift.String? = nil,
+                promotedObjectId: Swift.String? = nil,
+                appName: Swift.String? = nil,
+                countryOrRegion: Swift.String? = nil,
+                adAccountId: Swift.String? = nil,
+                searchTerm: Swift.String? = nil,
+                localSpend: Components.Schemas.LowVolumeSearchTermRow.LocalSpendPayload? = nil,
+                impressions: Swift.Int64? = nil,
+                pctLowVolumeImpressions: Swift.Int? = nil,
+                taps: Swift.Int64? = nil,
+                ttr: Swift.Double? = nil,
+                tapInstalls: Swift.Int64? = nil,
+                tapInstallRate: Swift.Double? = nil,
+                cpt: Components.Schemas.LowVolumeSearchTermRow.CptPayload? = nil,
+                tapInstallCPI: Components.Schemas.LowVolumeSearchTermRow.TapInstallCPIPayload? = nil
+            ) {
+                self.week = week
+                self.promotedObjectId = promotedObjectId
+                self.appName = appName
+                self.countryOrRegion = countryOrRegion
+                self.adAccountId = adAccountId
+                self.searchTerm = searchTerm
+                self.localSpend = localSpend
+                self.impressions = impressions
+                self.pctLowVolumeImpressions = pctLowVolumeImpressions
+                self.taps = taps
+                self.ttr = ttr
+                self.tapInstalls = tapInstalls
+                self.tapInstallRate = tapInstallRate
+                self.cpt = cpt
+                self.tapInstallCPI = tapInstallCPI
+            }
+            public enum CodingKeys: String, CodingKey {
+                case week
+                case promotedObjectId
+                case appName
+                case countryOrRegion
+                case adAccountId
+                case searchTerm
+                case localSpend
+                case impressions
+                case pctLowVolumeImpressions
+                case taps
+                case ttr
+                case tapInstalls
+                case tapInstallRate
+                case cpt
+                case tapInstallCPI
             }
         }
         /// Geo entity type (a.k.a. dimension).
@@ -25284,7 +25803,7 @@ public enum Operations {
     ///
     ///         **Optional Filters:**
     ///
-    ///         - `countryOrRegion` (one or more ISO country/region codes). When omitted, all countries or regions with eligible install volume are considered.
+    ///         - `countriesOrRegions` (one or more ISO country/region codes). When omitted, all countries or regions with eligible install volume are considered.
     ///
     ///
     ///         Rate limited to 5 QPS per (user, organization).
@@ -35501,7 +36020,7 @@ public enum Operations {
     /// | `brandId` | string | EQUALS | Parent brand |
     /// | `businessOrgId` | string | EQUALS | Parent org |
     /// | `groupType` | string (enum) | EQUALS, IN | STATIC or DYNAMIC |
-    /// | `deleted` | boolean | EQUALS | Soft-delete flag |
+    /// | `deleted` | boolean | EQUALS | Soft-delete flag. Defaults to `false` unless an explicit filter is supplied |
     /// | `isAllLocationsGroup` | boolean | EQUALS | All-locations flag |
     /// | `eligibility.status` | string (enum) | EQUALS, IN | Eligibility status |
     /// | `eligibility.blockedGroups.supplyPlacement` | string | CONTAINS_ANY | Blocked placement |
@@ -61799,9 +62318,15 @@ public enum Operations {
     ///
     /// Retrieve impression share data for promoted apps. Returns paginated JSON results directly (synchronous). Supports DAILY and WEEKLY granularity and two report types via options.impressionShareReportType: FIRST_SLOT (first ad position only) and ALL_SLOTS (all ad positions aggregated).
     ///
-    /// A filter on **promotedObjectId** is mandatory.
     /// **Timezone** is fixed to UTC.
-    /// Maximum **pageSize** is 5000. Maximum **2 sort fields**.
+    /// Maximum **pageSize** is 10000. Maximum **2 sort fields**.
+    ///
+    /// **Date range rules** (violations return 400):
+    /// - DAILY: at most 30 days (start and end inclusive).
+    /// - WEEKLY_SUN_SAT: at most 28 days (four Sunday–Saturday weeks); start must be a Sunday.
+    /// - start must be on or after 2020-04-12; end must not be in the future (UTC); start must not be after end.
+    ///
+    /// **Rate limits:** 5 requests per second per user and org; 40 requests per second globally.
     ///
     ///
     /// - Remark: HTTP `POST /insights/apps/impression-share/query`.
@@ -62634,6 +63159,450 @@ public enum Operations {
             /// - Throws: An error if `self` is not `.internalServerError`.
             /// - SeeAlso: `.internalServerError`.
             public var internalServerError: Operations.SearchTermPopularityQuery.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Query app low volume search term data
+    ///
+    /// Retrieve the weekly Low Volume Search Terms report for one ad account: search terms that the standard search term reports hide because they have fewer than 10 impressions for an ad group on a day. Each row is one search term for one app, country or region and fiscal week (Sunday-Saturday). Only terms that meet the privacy conditions are returned.
+    /// A filter on **promotedObjectId** is mandatory.
+    /// **Timezone** is fixed to UTC and **granularity** is WEEKLY_SUN_SAT.
+    /// A fiscal week is returned when its Sunday falls inside the requested time range, so a partial week at the start of the range is not returned. The time range can span at most 28 days, and **start** can be at most 65 weeks in the past.
+    /// Maximum **pageSize** is 5000. Maximum **2 sort fields**. Rows are sorted by impressions, highest first, unless sorting is provided.
+    /// Mandatory fields (always returned): week, promotedObjectId, appName, countryOrRegion, adAccountId, searchTerm, localSpend, impressions, pctLowVolumeImpressions.
+    /// Optional fields: taps, ttr, tapInstalls, tapInstallRate, cpt, tapInstallCPI.
+    /// Amounts are in the ad account's currency.
+    ///
+    ///
+    /// - Remark: HTTP `POST /insights/apps/searchterm-low-volume/query`.
+    /// - Remark: Generated from `#/paths//insights/apps/searchterm-low-volume/query/post(lowVolumeSearchTermQuery)`.
+    public enum LowVolumeSearchTermQuery {
+        public static let id: Swift.String = "lowVolumeSearchTermQuery"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/insights/apps/searchterm-low-volume/query/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/insights/apps/searchterm-low-volume/query/POST/header/X-Ap-Context`.
+                public var xApContext: Components.Parameters.XApContext
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.LowVolumeSearchTermQuery.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - xApContext:
+                ///   - accept:
+                public init(
+                    xApContext: Components.Parameters.XApContext,
+                    accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.LowVolumeSearchTermQuery.AcceptableContentType>] = .defaultValues()
+                ) {
+                    self.xApContext = xApContext
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.LowVolumeSearchTermQuery.Input.Headers
+            /// - Remark: Generated from `#/paths/insights/apps/searchterm-low-volume/query/POST/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/insights/apps/searchterm-low-volume/query/POST/requestBody/content/application\/json`.
+                case json(Components.Schemas.LowVolumeSearchTermQueryRequest)
+            }
+            public var body: Operations.LowVolumeSearchTermQuery.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            ///   - body:
+            public init(
+                headers: Operations.LowVolumeSearchTermQuery.Input.Headers,
+                body: Operations.LowVolumeSearchTermQuery.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/insights/apps/searchterm-low-volume/query/POST/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/insights/apps/searchterm-low-volume/query/POST/responses/200/content/application\/json`.
+                    case json(Components.Schemas.LowVolumeSearchTermQueryResponse)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.LowVolumeSearchTermQueryResponse {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.LowVolumeSearchTermQuery.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.LowVolumeSearchTermQuery.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Successful response
+            ///
+            /// - Remark: Generated from `#/paths//insights/apps/searchterm-low-volume/query/post(lowVolumeSearchTermQuery)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.LowVolumeSearchTermQuery.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.LowVolumeSearchTermQuery.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/insights/apps/searchterm-low-volume/query/POST/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/insights/apps/searchterm-low-volume/query/POST/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.LowVolumeSearchTermQuery.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.LowVolumeSearchTermQuery.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Bad request
+            ///
+            /// - Remark: Generated from `#/paths//insights/apps/searchterm-low-volume/query/post(lowVolumeSearchTermQuery)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.LowVolumeSearchTermQuery.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.LowVolumeSearchTermQuery.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/insights/apps/searchterm-low-volume/query/POST/responses/401/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/insights/apps/searchterm-low-volume/query/POST/responses/401/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.LowVolumeSearchTermQuery.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.LowVolumeSearchTermQuery.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Unauthorized
+            ///
+            /// - Remark: Generated from `#/paths//insights/apps/searchterm-low-volume/query/post(lowVolumeSearchTermQuery)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.LowVolumeSearchTermQuery.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            public var unauthorized: Operations.LowVolumeSearchTermQuery.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Forbidden: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/insights/apps/searchterm-low-volume/query/POST/responses/403/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/insights/apps/searchterm-low-volume/query/POST/responses/403/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.LowVolumeSearchTermQuery.Output.Forbidden.Body
+                /// Creates a new `Forbidden`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.LowVolumeSearchTermQuery.Output.Forbidden.Body) {
+                    self.body = body
+                }
+            }
+            /// Forbidden
+            ///
+            /// - Remark: Generated from `#/paths//insights/apps/searchterm-low-volume/query/post(lowVolumeSearchTermQuery)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.LowVolumeSearchTermQuery.Output.Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.LowVolumeSearchTermQuery.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/insights/apps/searchterm-low-volume/query/POST/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/insights/apps/searchterm-low-volume/query/POST/responses/404/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.LowVolumeSearchTermQuery.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.LowVolumeSearchTermQuery.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Not found
+            ///
+            /// - Remark: Generated from `#/paths//insights/apps/searchterm-low-volume/query/post(lowVolumeSearchTermQuery)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.LowVolumeSearchTermQuery.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.LowVolumeSearchTermQuery.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct TooManyRequests: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/insights/apps/searchterm-low-volume/query/POST/responses/429/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/insights/apps/searchterm-low-volume/query/POST/responses/429/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.LowVolumeSearchTermQuery.Output.TooManyRequests.Body
+                /// Creates a new `TooManyRequests`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.LowVolumeSearchTermQuery.Output.TooManyRequests.Body) {
+                    self.body = body
+                }
+            }
+            /// Too Many Requests
+            ///
+            /// - Remark: Generated from `#/paths//insights/apps/searchterm-low-volume/query/post(lowVolumeSearchTermQuery)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Operations.LowVolumeSearchTermQuery.Output.TooManyRequests)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Operations.LowVolumeSearchTermQuery.Output.TooManyRequests {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct InternalServerError: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/insights/apps/searchterm-low-volume/query/POST/responses/500/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/insights/apps/searchterm-low-volume/query/POST/responses/500/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.LowVolumeSearchTermQuery.Output.InternalServerError.Body
+                /// Creates a new `InternalServerError`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.LowVolumeSearchTermQuery.Output.InternalServerError.Body) {
+                    self.body = body
+                }
+            }
+            /// Internal server error
+            ///
+            /// - Remark: Generated from `#/paths//insights/apps/searchterm-low-volume/query/post(lowVolumeSearchTermQuery)/responses/500`.
+            ///
+            /// HTTP response code: `500 internalServerError`.
+            case internalServerError(Operations.LowVolumeSearchTermQuery.Output.InternalServerError)
+            /// The associated value of the enum case if `self` is `.internalServerError`.
+            ///
+            /// - Throws: An error if `self` is not `.internalServerError`.
+            /// - SeeAlso: `.internalServerError`.
+            public var internalServerError: Operations.LowVolumeSearchTermQuery.Output.InternalServerError {
                 get throws {
                     switch self {
                     case let .internalServerError(response):

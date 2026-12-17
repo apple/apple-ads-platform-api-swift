@@ -26,3 +26,6 @@ CLAUDE.md
 scripts/.venv/
 .claude/
 .context/
+
+# IDE-related files
+.idea/

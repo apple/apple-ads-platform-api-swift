@@ -20108,7 +20108,7 @@ public enum Components {
             ///
             ///
             /// - Remark: Generated from `#/components/schemas/SearchTermPopularityQueryRequest/fields`.
-            public var fields: Components.Schemas.SearchTermPopularityQueryRequest.FieldsPayload
+            public var fields: Components.Schemas.SearchTermPopularityQueryRequest.FieldsPayload?
             /// Filter conditions to narrow results.
             ///
             /// - Remark: Generated from `#/components/schemas/SearchTermPopularityQueryRequest/filters`.
@@ -20130,7 +20130,7 @@ public enum Components {
             ///   - timeRange:
             ///   - pagination:
             public init(
-                fields: Components.Schemas.SearchTermPopularityQueryRequest.FieldsPayload,
+                fields: Components.Schemas.SearchTermPopularityQueryRequest.FieldsPayload? = nil,
                 filters: [Components.Schemas.Filter]? = nil,
                 sorting: [Components.Schemas.Sorting]? = nil,
                 timeRange: Components.Schemas.SearchTermPopularityTimeRange,
